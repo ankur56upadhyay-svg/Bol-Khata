@@ -1,0 +1,61 @@
+# BolKhata
+
+BolKhata is a voice-first udhaar ledger prototype for a kirana counter. The merchant can capture several credit and repayment entries, then confirm each one when there is time. Pending entries and saved records stay on the device.
+
+## Try the prototype
+
+Open `BolKhata.html` from the project folder in a current browser. To regenerate it, run `npm.cmd run build`. To run the editable source with a stable browser address, open a terminal in the project folder and run:
+
+```powershell
+npm.cmd start
+```
+
+Open `http://127.0.0.1:4173`. No dependency installation is needed for the browser demo or build. Use `npm start` on macOS or Linux. Use the language menu to choose Hindi, English, or Hinglish. The selection stays on this device, and the same ledger is available in each language.
+
+The large mic button uses your browser's speech recognition where supported. While it is listening, each completed phrase can create a pending card. **Likhkar entry karein** opens the text field for typing, pasting, or dictating with Wispr Flow.
+
+Try these fictional transactions in Hinglish. Start with Ankur having no saved credit.
+
+1. Say `Ankur ke 1000 likho`, then `Ankur ne 200 wapas diye`. The repayment appears above the credit, and both remain pending.
+2. Ask `Ankur ka kitna baaki hai?`. The app shows the saved ₹0 balance and how many pending entries are excluded. It reads the amount aloud when you have read-aloud enabled and your browser supports speech synthesis.
+3. Use **Udhaar jodein** on the ₹1,000 card, then **Paise darj karein** on the ₹200 card. Ask again to see ₹800. If you need to fix a card first, **Badlein** lets you update its text or discard just that card.
+4. Use **Undo** on the latest saved entry to restore the ₹1,000 balance. Switch off **Baaki bolkar sunayein** when others are near the counter.
+
+The prototype supports whole rupees and common Hindi, Hinglish and English phrases. The ledger is local to the browser or installed app. Loading a different origin or clearing app or site data gives you a separate or empty ledger. Use fictional names and transactions for the demo.
+
+Run `npm.cmd test` to check the ledger logic, including pending edits, repayment order, ambiguous names and Undo.
+
+## Preview on Android with Expo Go
+
+From the project folder, run:
+
+```powershell
+npm.cmd run build
+cd .\bolkhata-expo
+npm.cmd install
+.\node_modules\.bin\expo.cmd start --go --clear
+```
+
+Scan the QR code using Expo Go. Tap **Boliye** for each phrase to open Android’s speech prompt. As soon as the prompt returns the transcript, BolKhata displays the pending card or balance. The prompt requires an Android speech provider on the phone. [Expo IntentLauncher](https://docs.expo.dev/versions/v58.0.0/sdk/intent-launcher/)
+
+## Build the Android package
+
+Install Node.js 22 or later, Android Studio 2025.2.1 or later, and Android SDK Platform 36. Use Android Studio's bundled JDK and allow it to sync the generated Gradle project. [Capacitor setup](https://capacitorjs.com/docs/getting-started/environment-setup) · [Android platform guide](https://capacitorjs.com/docs/android)
+
+Run from the project folder in PowerShell:
+
+```powershell
+npm.cmd install
+npm.cmd run build
+npx.cmd cap add android
+npx.cmd cap sync android
+npx.cmd cap open android
+```
+
+Run `cap add android` only when generating the `android` folder for the first time. After editing the source, run `npm.cmd run build` and `npx.cmd cap sync android` again. The build also refreshes `BolKhata.html`.
+
+In Android Studio, choose a connected phone and click **Run** to test. To produce an installable debug APK, select the **debug** build variant and use **Build → Generate Bundle(s) / APK(s) → Generate APK(s)**. Look for `android/app/build/outputs/apk/debug/app-debug.apk`. [Android build guide](https://developer.android.com/build/build-for-release)
+
+In the installed Android app, tap **Boliye** and grant microphone permission when prompted. Say one entry at a time and pause between phrases. BolKhata reopens the mic for the next phrase until there is silence, the session ends, or the app leaves the foreground. Entries stay pending until confirmed. Hinglish uses the Hindi recognition locale. The app tries on-device recognition when available and can fall back to the phone’s default speech provider, which may use a network connection. [Android speech recognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer)
+
+The Android configuration is included. The debug APK build and physical-phone dictation still need verification on a machine with the Android toolchain.
