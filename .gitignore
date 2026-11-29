@@ -1,0 +1,8 @@
+node_modules/
+/dist/
+/BolKhata.html
+/bolkhata-expo/.expo/
+/bolkhata-expo/bolkhata-content.js
+.env
+.env.*
+!.env.example

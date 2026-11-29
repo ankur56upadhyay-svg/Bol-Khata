@@ -2,15 +2,27 @@
 
 BolKhata is a voice-first udhaar ledger prototype for a kirana counter. The merchant can capture several credit and repayment entries, then confirm each one when there is time. Pending entries and saved records stay on the device.
 
-## Try the prototype
+## Run the Round 2 build
 
-Open `BolKhata.html` from the project folder in a current browser. To regenerate it, run `npm.cmd run build`. To run the editable source with a stable browser address, open a terminal in the project folder and run:
+Install Docker with Compose and start the Docker engine. From the repository root, run:
+
+```bash
+docker compose up --build
+```
+
+Open [BolKhata at localhost:4173](http://localhost:4173). Compose uses the included defaults and starts the browser app without API keys or a `.env` file. Use a browser with speech recognition support and allow microphone access when prompted.
+
+Press Ctrl+C to stop the app.
+
+## Run locally with Node.js
+
+With Node.js 22 or later, open a terminal in the project folder and run:
 
 ```powershell
 npm.cmd start
 ```
 
-Open `http://127.0.0.1:4173`. No dependency installation is needed for the browser demo or build. Use `npm start` on macOS or Linux. Use the language menu to choose Hindi, English, or Hinglish. The selection stays on this device, and the same ledger is available in each language.
+Open `http://127.0.0.1:4173`. Use `npm start` on macOS or Linux. Run `npm.cmd run build` to generate the standalone `BolKhata.html` demo and the `dist/` web assets. The browser app and web build use Node.js built-ins. The language menu offers Hindi, English, and Hinglish, and shares the same ledger across languages.
 
 The large mic button uses your browser's speech recognition where supported. While it is listening, each completed phrase can create a pending card. **Likhkar entry karein** opens the text field for typing, pasting, or dictating with Wispr Flow.
 
@@ -27,7 +39,7 @@ Run `npm.cmd test` to check the ledger logic, including pending edits, repayment
 
 ## Preview on Android with Expo Go
 
-From the project folder, run:
+If you have the Expo Go preview folder from local development, run from the project folder:
 
 ```powershell
 npm.cmd run build

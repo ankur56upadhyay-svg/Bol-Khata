@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!index.html
+!styles.css
+!app.mjs
+!languages.mjs
+!ledger.mjs
+!assets/
+!assets/**
+!tools/
+!tools/build.mjs

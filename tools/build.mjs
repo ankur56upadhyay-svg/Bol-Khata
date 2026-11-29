@@ -69,10 +69,9 @@ async function build() {
 
 function serve() {
   const port = Number(process.env.PORT ?? 4173);
-  const host = '127.0.0.1';
-  const origin = `http://${host}:${port}`;
+  const host = process.env.HOST ?? '127.0.0.1';
   createServer(async (request, response) => {
-    const pathname = new URL(request.url ?? '/', origin).pathname;
+    const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
     if (!['GET', 'HEAD'].includes(request.method)) {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
@@ -91,7 +90,7 @@ function serve() {
       const status = error.code === 'ENOENT' ? 404 : 500;
       response.writeHead(status).end(status === 404 ? 'Not found' : 'Could not read file');
     }
-  }).listen(port, host, () => console.log(`BolKhata is open at ${origin}`));
+  }).listen(port, host, () => console.log(`BolKhata is listening on ${host}:${port}`));
 }
 
 if (process.argv.includes('--serve')) {
