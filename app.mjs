@@ -12,6 +12,13 @@ const micStatus = $('#mic-status');
 const reviewButton = $('#review-button');
 const languagePicker = $('#app-language');
 const textEntry = $('#text-entry');
+const mobileNumber = $('#mobile-number');
+const phoneError = $('#phone-error');
+const entryScreens = {
+  'sign-in': $('#sign-in-view'),
+  otp: $('#otp-view'),
+  demo: $('#counter-view'),
+};
 const storeKey = 'bolkhata-ledger-v1';
 const languageKey = 'bolkhata-language-v1';
 const readAloudKey = 'bolkhata-read-aloud-v1';
@@ -54,6 +61,7 @@ let activeFeedback;
 let language = getLanguage();
 let dateLabel;
 let entryDate;
+let phoneLastDigits = '';
 
 function t(key, values = {}, dictionary = language) {
   return dictionary.text[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
@@ -79,12 +87,37 @@ function renderLanguage() {
   if (keyboardDictation) $('#flow-hint').textContent = t('keyboardHint');
   command.placeholder = language.examples.credit;
   $('#customer-search').placeholder = t('searchPlaceholder');
+  if (phoneLastDigits) renderOtpNumber();
   setListening(listening);
   setMicStatus(micStatusKey);
   readAloudButton.setAttribute('aria-pressed', String(readAloud));
   renderLedger();
   updateCommandAction();
   if (activeFeedback && !feedback.hidden) paintFeedback(false);
+}
+
+function showEntryScreen(screen) {
+  const demo = screen === 'demo';
+  document.body.dataset.entryScreen = screen;
+  $('#splash-screen').hidden = true;
+  $('#app-header').hidden = false;
+  $('#app-tabs').hidden = !demo;
+  $('#app-brand').disabled = !demo;
+  $('meta[name="theme-color"]').content = '#f3fcf5';
+  for (const [name, view] of Object.entries(entryScreens)) view.hidden = name !== screen;
+  const title = entryScreens[screen].querySelector('h1');
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function renderOtpNumber() {
+  $('#otp-number').textContent = t('otpNumber', { number: `+91 •••••• ${phoneLastDigits}` });
+}
+
+function clearPhoneError() {
+  phoneError.hidden = true;
+  mobileNumber.removeAttribute('aria-invalid');
 }
 
 function node(tag, className, text) {
@@ -332,7 +365,7 @@ function renderLedger(newDraftId) {
 }
 
 function setView(view) {
-  if (view === currentView) return;
+  if (document.body.dataset.entryScreen !== 'demo' || view === currentView) return;
   currentView = view;
   cancelVoice();
   stopReadback();
@@ -922,6 +955,38 @@ function startVoice() {
   }
 }
 
+$('#phone-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const entered = mobileNumber.value.replace(/[०-९]/gu, digit => String(digit.codePointAt(0) - '०'.codePointAt(0)))
+    .replace(/[\s()-]+/g, '');
+  const number = entered.replace(/^(?:\+91|91(?=[0-9]{10}$))/, '');
+  if (!/^[0-9]{10}$/.test(number)) {
+    phoneError.hidden = false;
+    mobileNumber.setAttribute('aria-invalid', 'true');
+    mobileNumber.focus();
+    return;
+  }
+  clearPhoneError();
+  phoneLastDigits = number.slice(-4);
+  renderOtpNumber();
+  showEntryScreen('otp');
+});
+
+mobileNumber.addEventListener('input', clearPhoneError);
+$('#edit-mobile-number').addEventListener('click', () => {
+  showEntryScreen('sign-in');
+  mobileNumber.focus();
+});
+for (const control of document.querySelectorAll('[data-open-demo]')) {
+  control.addEventListener('click', () => {
+    mobileNumber.value = '';
+    phoneLastDigits = '';
+    $('#otp-number').textContent = '';
+    clearPhoneError();
+    showEntryScreen('demo');
+  });
+}
+
 $('#command-form').addEventListener('submit', event => {
   event.preventDefault();
   if (!storage || reviewButton.disabled) return;
@@ -976,6 +1041,8 @@ try {
   // Use the default language if preferences cannot be read.
 }
 renderLanguage();
+const introDuration = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 800;
+setTimeout(() => showEntryScreen('sign-in'), introDuration);
 
 mic.disabled = true;
 reviewButton.disabled = true;

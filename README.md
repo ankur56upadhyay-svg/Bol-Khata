@@ -10,7 +10,7 @@ Install Docker with Compose and start the Docker engine. From the repository roo
 docker compose up --build
 ```
 
-Open [BolKhata at localhost:4173](http://localhost:4173). Compose uses the included defaults and starts the browser app without API keys or a `.env` file. Use a browser with speech recognition support and allow microphone access when prompted.
+Open [BolKhata at localhost:4173](http://localhost:4173) and choose **Try demo** after the splash. Compose starts the browser app without API keys or a `.env` file. The phone sign-in screens preview the OTP flow. SMS delivery and cloud sign-in require an authentication provider. Use a browser with speech recognition support and allow microphone access when prompted.
 
 Press Ctrl+C to stop the app.
 

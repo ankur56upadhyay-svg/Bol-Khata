@@ -3,20 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f3fcf5">
+  <meta name="theme-color" content="#0e382b">
   <meta name="description" content="BolKhata is a voice-first udhaar ledger for the kirana counter.">
   <title>BolKhata · Dukaan ka hisaab</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-  <header class="topbar">
+<body data-entry-screen="splash">
+  <div id="splash-screen" class="splash-screen" role="status">
+    <span class="brand-icon splash-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="sr-only" data-text="splashStatus">Starting BolKhata</span>
+  </div>
+  <header class="topbar" id="app-header" hidden>
     <div class="frame topbar-inner">
-      <button class="brand" type="button" data-view="counter" data-label="counterBrand" aria-label="BolKhata counter">
+      <button class="brand" id="app-brand" type="button" data-view="counter" data-label="counterBrand" aria-label="BolKhata counter" disabled>
         <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span>BolKhata</span>
       </button>
       <div class="topbar-controls">
-        <nav class="tabs" data-label="menu" aria-label="Mukhya menu">
+        <nav class="tabs" id="app-tabs" data-label="menu" aria-label="Mukhya menu" hidden>
           <button type="button" data-view="counter" aria-current="page"><span class="nav-icon counter-icon" aria-hidden="true"></span><span data-text="counter">Counter</span></button>
           <button type="button" data-view="khata"><span class="nav-icon khata-icon" aria-hidden="true"></span><span data-text="khata">Khata</span></button>
         </nav>
@@ -33,7 +37,48 @@
   </header>
 
   <main class="frame content">
-    <section id="counter-view" aria-labelledby="counter-title">
+    <section id="sign-in-view" class="access-view" aria-labelledby="sign-in-title" hidden>
+      <h1 id="sign-in-title" tabindex="-1" data-text="signInTitle">Sign in to your khata</h1>
+      <p class="access-intro" data-text="signInIntro">Enter your mobile number to open your shop’s khata.</p>
+      <form id="phone-form" class="access-form" novalidate>
+        <label for="mobile-number" data-text="mobileNumber">Mobile number</label>
+        <div class="phone-field">
+          <span class="phone-prefix">+91</span>
+          <input id="mobile-number" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="98765 43210" aria-describedby="phone-error otp-preview-note" required>
+        </div>
+        <p id="phone-error" class="phone-error" data-text="invalidMobileNumber" role="alert" hidden>Enter a 10-digit mobile number.</p>
+        <button class="solid-button access-primary" type="submit">
+          <span data-text="continueWithOtp">Continue with OTP</span><span aria-hidden="true">→</span>
+        </button>
+        <p id="otp-preview-note" class="access-note" data-text="otpPreviewNote">SMS setup is pending. You can preview verification or try the demo.</p>
+      </form>
+      <div class="demo-access">
+        <button class="outline-button access-demo" type="button" data-open-demo data-text="tryDemo">Try demo</button>
+        <p class="access-note" data-text="localDemoNote">Demo entries stay on this device.</p>
+      </div>
+    </section>
+
+    <section id="otp-view" class="access-view" aria-labelledby="otp-title" hidden>
+      <h1 id="otp-title" tabindex="-1" data-text="otpTitle">Verify phone number</h1>
+      <div class="otp-number-row">
+        <p class="access-intro" id="otp-number"></p>
+        <button id="edit-mobile-number" class="text-button" type="button" data-text="editMobileNumber">Edit number</button>
+      </div>
+      <div class="access-form">
+        <p class="access-label" data-text="otpCodeLabel">6-digit verification code</p>
+        <div class="otp-cells" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <p class="access-note" data-text="otpUnavailable">SMS verification is unavailable in this build.</p>
+        <button class="solid-button access-primary" type="button" disabled>
+          <span data-text="verifyAndEnter">Verify and enter Khata</span><span aria-hidden="true">→</span>
+        </button>
+      </div>
+      <div class="demo-access">
+        <button class="outline-button access-demo" type="button" data-open-demo data-text="tryDemo">Try demo</button>
+        <p class="access-note" data-text="localDemoNote">Demo entries stay on this device.</p>
+      </div>
+    </section>
+
+    <section id="counter-view" aria-labelledby="counter-title" hidden>
       <div class="page-heading">
         <div>
           <div class="heading-meta">
