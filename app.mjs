@@ -182,12 +182,20 @@ function hideFeedback() {
   feedback.hidden = true;
 }
 
-function showError(key, values, moveFocus = true) {
+function showError(key, values, moveFocus = true, transcript) {
   showFeedback('error', () => {
     const message = t(key, values);
+    const details = [node('h2', '', t('errHeading')), node('p', '', message)];
+    if (transcript) details.push(node('p', 'heard-transcript', t('heardTranscript', { transcript })));
     const actions = node('div', 'feedback-actions');
-    actions.append(button(t('edit'), 'outline-button', () => command.focus()));
-    return { children: [node('h2', '', t('errHeading')), node('p', '', message), actions], announcement: message };
+    actions.append(button(t('edit'), 'outline-button', () => {
+      cancelVoice();
+      textEntry.open = true;
+      if (transcript) command.value = transcript;
+      updateCommandAction();
+      command.focus();
+    }));
+    return { children: [...details, actions], announcement: message };
   }, moveFocus);
 }
 
@@ -576,9 +584,7 @@ function capture(text, { byVoice = false, chosen } = {}) {
     });
     renderLedger(newDraftId);
     if (intent.kind === 'invalid') {
-      if (byVoice && !command.value.trim()) command.value = text;
-      updateCommandAction();
-      showLedgerError(intent, 'errUnclear', !byVoice);
+      showError(...errorText(intent, 'errUnclear'), !byVoice, byVoice ? text : undefined);
       return;
     }
     if (intent.kind === 'ambiguous') {
