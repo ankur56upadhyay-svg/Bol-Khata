@@ -60,7 +60,7 @@ const hindiNameSpellings = new Map([
   ['रोहित', 'Rohit'], ['मोहित', 'Mohit'], ['रवि', 'Ravi'], ['संजय', 'Sanjay'],
   ['राजेश', 'Rajesh'], ['राकेश', 'Rakesh'], ['सुरेश', 'Suresh'], ['सोनू', 'Sonu'],
   ['नेहा', 'Neha'], ['मोहन', 'Mohan'], ['सोहन', 'Sohan'], ['गुप्ता', 'Gupta'],
-  ['मीरा', 'Meera'], ['सीमा', 'Seema'],
+  ['मीरा', 'Meera'], ['सीमा', 'Seema'], ['शिवांग', 'Shivang'], ['उपाध्याय', 'Upadhyay'],
   ['जी', 'Ji'], ['वाले', 'Wale'], ['वाली', 'Wali'], ['वाला', 'Wala'],
 ]);
 const latinNameSpellings = new Map(Array.from(hindiNameSpellings, ([hindi, latin]) => [latin.toLowerCase(), hindi]).reverse());
@@ -159,6 +159,19 @@ function nameMatches(known, incoming) {
   const scripts = name => (name.match(/[\p{Script=Devanagari}]+|[\p{Script=Latin}]+/gu) ?? [])
     .map(word => /\p{Script=Devanagari}/u.test(word) ? 'hi' : 'en').join(' ');
   return scripts(known) !== scripts(incoming) && romanIdentity(known) === romanIdentity(incoming);
+}
+
+export function customerNameForLanguage(customer, language, preferredName) {
+  if (!language) return customer.name;
+  const hindi = language === 'hi' || language === 'hi-IN';
+  const targetScript = hindi ? /\p{Script=Devanagari}/u : /\p{Script=Latin}/u;
+  const otherScript = hindi ? /\p{Script=Latin}/u : /\p{Script=Devanagari}/u;
+  const original = normalizeName(customer.name);
+  const nameParts = original.split(' ').length;
+  const fullNames = [customer.name, ...(customer.aliases ?? []).filter(alias => normalizeName(alias).split(' ').length === nameParts)];
+  if (preferredName && nameMatches(original, normalizeName(preferredName))) fullNames.push(preferredName);
+  const localized = fullNames.find(name => targetScript.test(name) && !otherScript.test(name));
+  return localized ?? formatCustomerName(customer.name, language);
 }
 
 function customerMatches(ledger, name) {
@@ -274,6 +287,7 @@ export function parseCommand(text, ledger, { defaultKind, language } = {}) {
 
     const matches = customerMatches(ledger, name);
     const intent = { kind, customerName };
+    if (language) intent.language = language;
     if (!matches.length && customerName !== labelName(name)) intent.nameAlias = labelName(name);
     if (amount !== undefined) intent.amount = amount;
 
@@ -288,7 +302,7 @@ export function parseCommand(text, ledger, { defaultKind, language } = {}) {
 
     if (matches.length === 1) {
       intent.customerId = matches[0].id;
-      intent.customerName = language ? formatCustomerName(matches[0].name, language) : matches[0].name;
+      intent.customerName = customerNameForLanguage(matches[0], language, labelName(name));
       if (intent.customerName !== matches[0].name) intent.nameAlias = matches[0].name;
     } else if (kind !== 'credit') {
       return invalid('unknownCustomer', `${customerName} ka koi hisaab nahi mila. Naam dobara boliye.`, { action: kind, customerName });
@@ -376,6 +390,7 @@ export function applyTransaction(ledger, intent, { now = new Date(), id, custome
     amount: intent.amount,
     createdAt: timestamp.toISOString(),
   };
+  if (intent.language) transaction.customerName = customerNameForLanguage(customer, intent.language, name);
   return { ledger: { ...ledger, customers, transactions: [...ledger.transactions, transaction] }, transaction };
 }
 
@@ -437,14 +452,19 @@ function draftIntent(ledger, intent) {
   if (intent.customerId && !isProvisional(intent)) {
     const customer = customerMatches(ledger, intent.nameAlias ?? name).find(candidate => candidate.id === intent.customerId);
     if (!customer) throw ledgerError('customerMissing', 'Chuna hua customer nahi mila. Dobara naam boliye.');
-    return { kind: intent.kind, customerName: customer.name, customerId: customer.id, amount: intent.amount };
+    const customerName = customerNameForLanguage(customer, intent.language, name);
+    const stored = { kind: intent.kind, customerName, customerId: customer.id, amount: intent.amount };
+    if (intent.language) stored.language = intent.language;
+    if (customerName !== customer.name) stored.nameAlias = customer.name;
+    return stored;
   }
 
   if (!intent.customerId && customerMatches({ customers: counterCustomers(ledger) }, name).length > 1) {
     throw ledgerError('ambiguousCustomer', 'Is naam ke ek se zyada customer mile. Pehle sahi customer chuniye.');
   }
   const customerId = intent.customerId ?? pendingId(name);
-  const stored = { kind: intent.kind, customerName: labelName(name), customerId, amount: intent.amount };
+  const stored = { kind: intent.kind, customerName: formatCustomerName(name, intent.language), customerId, amount: intent.amount };
+  if (intent.language) stored.language = intent.language;
   if (intent.nameAlias && validName.test(intent.nameAlias)) stored.nameAlias = intent.nameAlias;
   const hasPendingCredit = draftsOf(ledger).some(draft => draft.intent.kind === 'credit'
     && customerKey(ledger, draft.intent) === customerKey(ledger, stored));

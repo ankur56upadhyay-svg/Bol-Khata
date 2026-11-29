@@ -1,4 +1,4 @@
-import { createLedger, parseCounterCommand, stageDraft, reviseDraft, discardDraft, confirmDraft, pendingForCustomer, savedCustomerFor, undoTransaction, getCustomerBalance, formatCustomerName } from './ledger.mjs';
+import { createLedger, parseCounterCommand, stageDraft, reviseDraft, discardDraft, confirmDraft, pendingForCustomer, savedCustomerFor, undoTransaction, getCustomerBalance, formatCustomerName, customerNameForLanguage } from './ledger.mjs';
 import { getLanguage } from './languages.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -55,12 +55,16 @@ let language = getLanguage();
 let dateLabel;
 let entryDate;
 
-function t(key, values = {}) {
-  return language.text[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+function t(key, values = {}, dictionary = language) {
+  return dictionary.text[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 
 function nameForDisplay(name) {
   return formatCustomerName(name, languagePicker.value);
+}
+
+function accountNameForDisplay(customer, preferredName) {
+  return customerNameForLanguage(customer, languagePicker.value, preferredName);
 }
 
 function renderLanguage() {
@@ -218,7 +222,7 @@ function transactionRow(transaction, customer) {
   icon.setAttribute('aria-hidden', 'true');
   const words = node('div');
   words.append(
-    node('p', 'transaction-title', customer ? nameForDisplay(customer.name) : actionLabel(transaction.kind)),
+    node('p', 'transaction-title', customer ? accountNameForDisplay(customer, transaction.customerName) : actionLabel(transaction.kind)),
     node('p', 'transaction-description', `${customer ? `${actionLabel(transaction.kind)} · ` : ''}${entryDate.format(new Date(transaction.createdAt))}${transaction.voided ? ` · ${t('undone')}` : ''}`),
   );
   item.append(icon, words, node('strong', 'transaction-value', `${transaction.kind === 'credit' ? '+' : '−'}${formatMoney(transaction.amount)}`));
@@ -262,7 +266,7 @@ function renderCounter() {
   $('#last-actions').hidden = !latest;
   if (latest) {
     const customer = ledger.customers.find(row => row.id === latest.customerId);
-    const transaction = { name: nameForDisplay(customer.name), amount: formatMoney(latest.amount) };
+    const transaction = { name: accountNameForDisplay(customer, latest.customerName), amount: formatMoney(latest.amount) };
     $('#last-action-label').textContent = t('latestEntry', transaction);
     $('#undo-button').setAttribute('aria-label', t('undoLatest', transaction));
   }
@@ -294,13 +298,13 @@ function renderHistory() {
       details.querySelector('h2')?.focus();
     });
     item.setAttribute('aria-pressed', String(customer.id === selectedCustomer));
-    const name = nameForDisplay(customer.name);
+    const name = accountNameForDisplay(customer);
     item.append(customerInitial(name), node('span', '', name), node('strong', '', formatMoney(getCustomerBalance(ledger, customer.id))));
     list.append(item);
   }
 
   const customer = customers.find(row => row.id === selectedCustomer);
-  const name = nameForDisplay(customer.name);
+  const name = accountNameForDisplay(customer);
   const title = node('h2', '', name);
   title.tabIndex = -1;
   const header = node('div', 'ledger-customer');
@@ -349,7 +353,8 @@ function renderBalance() {
   balanceResult.hidden = !balanceIntent;
   if (!balanceIntent) return;
   const savedCustomer = savedCustomerFor(ledger, balanceIntent);
-  const name = nameForDisplay(savedCustomer?.name ?? balanceIntent.customerName);
+  const customer = savedCustomer ?? { name: balanceIntent.customerName, aliases: [balanceIntent.nameAlias].filter(Boolean) };
+  const name = accountNameForDisplay(customer, balanceIntent.customerName);
   const balance = savedCustomer ? getCustomerBalance(ledger, savedCustomer.id) : 0;
   const pending = pendingForCustomer(ledger, balanceIntent);
   const transactions = savedCustomer ? ledger.transactions.filter(entry => entry.customerId === savedCustomer.id && !entry.voided) : [];
@@ -364,7 +369,7 @@ function renderBalance() {
   })));
   balanceResult.append(...entries.map(transaction => transactionRow(transaction)));
   const controls = node('div', 'feedback-actions');
-  if (hasReadback()) controls.append(button(t('readAgain'), 'outline-button', () => readBalance(name, balance, pending)));
+  if (hasReadback()) controls.append(button(t('readAgain'), 'outline-button', () => readBalance(customer, balance, pending)));
   if (savedCustomer) {
     controls.append(button(t('fullHistory'), 'text-button', () => {
       selectedCustomer = savedCustomer.id;
@@ -373,18 +378,22 @@ function renderBalance() {
     }));
   }
   if (controls.childElementCount) balanceResult.append(controls);
-  return { name, balance, pending, heading };
+  const readbackNotice = node('p', 'readback-notice');
+  readbackNotice.hidden = true;
+  readbackNotice.setAttribute('role', 'status');
+  balanceResult.append(readbackNotice);
+  return { name, customer, balance, pending, heading };
 }
 
 function showBalance(intent, byVoice) {
   balanceIntent = intent;
-  const { name, balance, pending, heading } = renderBalance();
+  const { name, customer, balance, pending, heading } = renderBalance();
   announce(t('dueAnnouncement', { name, balance: formatMoney(balance) }));
   if (!byVoice && currentView === 'counter') {
     heading.focus({ preventScroll: true });
     balanceResult.scrollIntoView({ block: 'nearest' });
   }
-  if (readAloud) readBalance(name, balance, pending, byVoice);
+  if (readAloud) readBalance(customer, balance, pending, byVoice);
 }
 
 function renderPending(newDraftId) {
@@ -533,7 +542,7 @@ function saveDraft(id) {
       }
     }
     const customer = ledger.customers.find(row => row.id === saved.customerId);
-    announce(t('savedAnnouncement', { name: nameForDisplay(customer.name) }));
+    announce(t('savedAnnouncement', { name: accountNameForDisplay(customer, saved.customerName) }));
   });
 }
 
@@ -701,13 +710,45 @@ function stopReadback() {
   finishReadback?.();
 }
 
-function readBalance(name, amount, pending, byVoice = false) {
+function voiceForLocale(voices, locale) {
+  const tag = voice => voice.lang.toLowerCase().replaceAll('_', '-');
+  const requested = locale.toLowerCase();
+  const primary = requested.split('-')[0];
+  const matching = voices.filter(voice => tag(voice).split('-')[0] === primary);
+  return matching.find(voice => tag(voice) === requested && voice.localService)
+    ?? matching.find(voice => tag(voice) === requested)
+    ?? matching.find(voice => voice.localService)
+    ?? matching[0];
+}
+
+function readBalance(customer, amount, pending, byVoice = false) {
   if (!hasReadback() || currentView !== 'counter') return;
+  const notice = balanceResult.querySelector('.readback-notice');
+  const showUnavailable = () => {
+    if (!notice?.isConnected) return;
+    notice.textContent = t('readbackUnavailable');
+    notice.hidden = false;
+  };
+  if (notice) notice.hidden = true;
   try {
+    const speechMode = language.readback;
+    const speechLanguage = getLanguage(speechMode);
+    const locale = speechLanguage.recognition;
+    const voices = globalThis.speechSynthesis.getVoices?.() ?? [];
+    const voice = voiceForLocale(voices, locale);
+    if (!voice) {
+      showUnavailable();
+      return;
+    }
     if (recognizer || !byVoice) cancelVoice();
     stopReadback();
-    const utterance = new SpeechSynthesisUtterance(t(pending ? 'spokenPendingBalance' : 'spokenBalance', { name, amount }));
-    utterance.lang = language.recognition;
+    const spokenName = customerNameForLanguage(customer, speechMode);
+    const numberLocale = speechMode === 'hi' ? 'hi-IN-u-nu-deva' : 'en-IN';
+    const spokenAmount = new Intl.NumberFormat(numberLocale, { useGrouping: false }).format(amount);
+    const statement = t(pending ? 'spokenPendingBalance' : 'spokenBalance', { name: spokenName, amount: spokenAmount }, speechLanguage);
+    const utterance = new SpeechSynthesisUtterance(statement);
+    utterance.lang = locale;
+    utterance.voice = voice;
     utterance.rate = 0.92;
     spokenUtterance = utterance;
     readback = new Promise(resolve => {
@@ -719,16 +760,22 @@ function readBalance(name, amount, pending, byVoice = false) {
         finishReadback = undefined;
         resolve();
       };
-      utterance.onend = utterance.onerror = () => {
+      const finish = () => {
         if (spokenUtterance !== utterance) return;
         spokenUtterance = undefined;
         finishReadback?.();
+      };
+      utterance.onend = finish;
+      utterance.onerror = event => {
+        if (spokenUtterance === utterance && !['canceled', 'interrupted'].includes(event.error)) showUnavailable();
+        finish();
       };
     });
     globalThis.speechSynthesis.speak(utterance);
   } catch {
     spokenUtterance = undefined;
     finishReadback?.();
+    showUnavailable();
   }
 }
 
@@ -886,6 +933,7 @@ command.addEventListener('input', commandChanged);
 command.addEventListener('focus', stopReadback);
 mic.addEventListener('click', startVoice);
 readAloudButton.hidden = !hasReadback();
+if (hasReadback()) globalThis.speechSynthesis.getVoices?.();
 readAloudButton.addEventListener('click', () => {
   readAloud = !readAloud;
   if (!readAloud) stopReadback();

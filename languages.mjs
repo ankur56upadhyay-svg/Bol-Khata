@@ -2,6 +2,7 @@ const languages = {
   hi: {
     tag: 'hi',
     recognition: 'hi-IN',
+    readback: 'hi',
     dateLocale: 'hi-IN',
     examples: {
       credit: 'राजू के ₹350 लिखो',
@@ -55,6 +56,7 @@ const languages = {
       readAgain: 'फिर सुनें',
       spokenBalance: '{name} के {amount} रुपये बाकी हैं।',
       spokenPendingBalance: 'दर्ज हिसाब में {name} के {amount} रुपये बाकी हैं।',
+      readbackUnavailable: 'इस डिवाइस पर हिन्दी आवाज़ नहीं मिली। बकाया स्क्रीन पर देखें।',
       latestCredit: 'पिछला उधार {amount} · {date}',
       fullHistory: 'पूरा खाता देखें',
       dueAnnouncement: '{name} का {balance} उधार बाकी है।',
@@ -137,6 +139,7 @@ const languages = {
   en: {
     tag: 'en-IN',
     recognition: 'en-IN',
+    readback: 'en',
     dateLocale: 'en-IN',
     examples: {
       credit: 'Add ₹350 credit for Raju',
@@ -190,6 +193,7 @@ const languages = {
       readAgain: 'Hear again',
       spokenBalance: '{name} owes {amount} rupees.',
       spokenPendingBalance: 'The saved balance for {name} is {amount} rupees.',
+      readbackUnavailable: 'An English voice is unavailable. The balance is shown above.',
       latestCredit: 'Last credit {amount} · {date}',
       fullHistory: 'View full ledger',
       dueAnnouncement: '{name} owes {balance}.',
@@ -272,6 +276,7 @@ const languages = {
   hinglish: {
     tag: 'hi-Latn',
     recognition: 'hi-IN',
+    readback: 'hi',
     dateLocale: 'en-IN',
     examples: {
       credit: 'Raju ke ₹350 likho',
@@ -323,8 +328,7 @@ const languages = {
       pendingExcluded: 'Is hisaab se bahar pending entries: {count}',
       voiceReadAloud: 'Baaki bolkar batayein',
       readAgain: 'Phir se sunein',
-      spokenBalance: '{name} के {amount} रुपये बाकी हैं।',
-      spokenPendingBalance: 'दर्ज हिसाब में {name} के {amount} रुपये बाकी हैं।',
+      readbackUnavailable: 'Is device par Hindi awaaz nahi mili. Baaki rakam upar dekhein.',
       latestCredit: 'Aakhri udhaar {amount} · {date}',
       fullHistory: 'Poora khata dekhein',
       dueAnnouncement: '{name} ka {balance} udhaar baaki hai.',

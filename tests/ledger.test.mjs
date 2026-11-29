@@ -4,6 +4,7 @@ import {
   applyTransaction,
   confirmDraft,
   createLedger,
+  customerNameForLanguage,
   discardDraft,
   formatCustomerName,
   getCustomerBalance,
@@ -272,6 +273,7 @@ test('Hindi, Hinglish, and English use the selected script for new customer name
     const confirmed = confirmDraft(credit.ledger, credit.draft.id);
     assert.equal(credit.draft.intent.customerName, name);
     assert.equal(confirmed.ledger.customers[0].name, name);
+    assert.equal(confirmed.transaction.customerName, name);
     assert.equal(confirmed.ledger.customers[0].aliases.length, 1);
   }
   assert.equal(formatCustomerName('Ankur शर्मा', 'en'), 'Ankur Sharma');
@@ -290,6 +292,8 @@ test('script and language changes keep pending and saved entries on the same acc
   const first = confirmDraft(payment.ledger, credit.draft.id);
   const second = confirmDraft(first.ledger, payment.draft.id);
   assert.equal(second.transaction.customerId, first.transaction.customerId);
+  assert.equal(first.transaction.customerName, 'अंकुर');
+  assert.equal(second.transaction.customerName, 'Ankur');
   assert.equal(second.ledger.customers.length, 1);
   assert.equal(second.ledger.customers[0].name, 'अंकुर');
   assert.equal(getCustomerBalance(second.ledger, lookup.customerId), 0);
@@ -312,5 +316,46 @@ test('lookup connects a legacy account across scripts without merging existing a
   const choice = parseCounterCommand('Ankur ke 100 likho', ledger, { language: 'hinglish' });
   assert.equal(choice.kind, 'ambiguous');
   assert.deepEqual(choice.candidates.map(candidate => candidate.id), [legacy.transaction.customerId, duplicate.id]);
+});
+
+test('existing accounts store each new entry in the capture language without changing identity', () => {
+  const legacy = record(createLedger(), 'Shivang Sharma ke 500 udhaar likho');
+  const hindi = stage(legacy.ledger, 'शिवांग शर्मा ने 200 वापस दिए', 'hi');
+  const hindiSaved = confirmDraft(hindi.ledger, hindi.draft.id);
+  const english = stage(hindiSaved.ledger, 'Add 100 credit for शिवांग शर्मा', 'en');
+  const englishSaved = confirmDraft(english.ledger, english.draft.id);
+
+  assert.equal(legacy.transaction.customerName, undefined);
+  assert.equal(hindi.draft.intent.customerName, 'शिवांग शर्मा');
+  assert.equal(hindiSaved.transaction.customerName, 'शिवांग शर्मा');
+  assert.equal(englishSaved.transaction.customerName, 'Shivang Sharma');
+  assert.equal(hindiSaved.transaction.customerId, legacy.transaction.customerId);
+  assert.equal(englishSaved.transaction.customerId, legacy.transaction.customerId);
+  assert.deepEqual(englishSaved.ledger.customers, legacy.ledger.customers);
+  assert.equal(getCustomerBalance(englishSaved.ledger, legacy.transaction.customerId), 400);
+});
+
+test('language-specific customer labels preserve known full spellings', () => {
+  const customer = { name: 'जॉन सिंह', aliases: ['Singh ji', 'John Singh'] };
+  assert.equal(customerNameForLanguage(customer, 'hi'), 'जॉन सिंह');
+  assert.equal(customerNameForLanguage(customer, 'en'), 'John Singh');
+  assert.equal(customerNameForLanguage(customer, 'hinglish'), 'John Singh');
+  assert.equal(customerNameForLanguage({ name: 'Ankur Upadhyay' }, 'hi'), 'अंकुर उपाध्याय');
+});
+
+test('choosing a known account from a matching family name saves its localized full name', () => {
+  const first = record(createLedger(), 'Mohan Sharma ke 500 udhaar likho');
+  const second = record(first.ledger, 'Amit Sharma ke 700 udhaar likho');
+  const transcript = 'शर्मा ने 100 वापस दिए';
+  const choice = parseCounterCommand(transcript, second.ledger, { language: 'hi' });
+  assert.equal(choice.kind, 'ambiguous');
+  const { id, name } = choice.candidates[1];
+  const selected = stageDraft(second.ledger, { ...choice.intent, customerId: id, customerName: name }, transcript);
+  const confirmed = confirmDraft(selected.ledger, selected.draft.id);
+  assert.equal(selected.draft.intent.customerName, 'अमित शर्मा');
+  assert.equal(confirmed.transaction.customerName, 'अमित शर्मा');
+  assert.equal(confirmed.transaction.customerId, second.transaction.customerId);
+  assert.equal(getCustomerBalance(confirmed.ledger, first.transaction.customerId), 500);
+  assert.equal(getCustomerBalance(confirmed.ledger, second.transaction.customerId), 600);
 });
 

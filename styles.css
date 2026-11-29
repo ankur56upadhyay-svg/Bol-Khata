@@ -185,6 +185,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .outline-button:hover { background: #e8f4e9; }
 .feedback .text-button { margin-inline: 2px; }
 .balance-result { background: #edf7ed; }
+.balance-result .readback-notice { margin-top: 10px; }
 .pending-section { margin-top: 17px; }
 .pending-section > h2 { margin-bottom: 7px; color: var(--pine); font-size: 17px; }
 .pending-stack { display: grid; gap: 9px; }
