@@ -11,21 +11,28 @@ const mic = $('#voice-button');
 const micStatus = $('#mic-status');
 const reviewButton = $('#review-button');
 const languagePicker = $('#app-language');
+const themeToggle = $('#theme-toggle');
 const textEntry = $('#text-entry');
 const mobileNumber = $('#mobile-number');
 const phoneError = $('#phone-error');
+const otpInput = $('#demo-otp');
+const otpError = $('#demo-otp-error');
+const savedDeviceButton = $('#open-saved-device-ledger');
 const entryScreens = {
   'sign-in': $('#sign-in-view'),
   otp: $('#otp-view'),
   demo: $('#counter-view'),
 };
 const storeKey = 'bolkhata-ledger-v1';
+const demoOtp = '123456';
 const languageKey = 'bolkhata-language-v1';
+const themeKey = 'bolkhata-theme-v1';
+const systemTheme = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
 const readAloudKey = 'bolkhata-read-aloud-v1';
 const keyboardDictation = document.documentElement.dataset.dictation === 'keyboard';
 const androidPrompt = document.documentElement.dataset.dictation === 'android-prompt';
 const androidVoice = globalThis.Capacitor?.Plugins?.BolKhataVoice;
-const micStartTimeoutMs = 5000;
+const micStartTimeoutMs = 15_000;
 const counterSessionMs = 90_000;
 const zone = { timeZone: 'Asia/Kolkata' };
 const dateKey = new Intl.DateTimeFormat('en-CA', { ...zone, dateStyle: 'short' });
@@ -40,6 +47,8 @@ const errorLabels = {
 
 let ledger = createLedger();
 let storage;
+let savedDeviceStorage;
+let demoMode = false;
 let actions = Promise.resolve();
 let readAloud = true;
 let balanceIntent;
@@ -62,6 +71,7 @@ let language = getLanguage();
 let dateLabel;
 let entryDate;
 let phoneLastDigits = '';
+let preferredTheme;
 
 function t(key, values = {}, dictionary = language) {
   return dictionary.text[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
@@ -81,12 +91,16 @@ function renderLanguage() {
   document.title = `BolKhata · ${t('title')}`;
   dateLabel = new Intl.DateTimeFormat(language.dateLocale, { ...zone, weekday: 'short', day: 'numeric', month: 'short' });
   entryDate = new Intl.DateTimeFormat(language.dateLocale, { ...zone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-  for (const item of document.querySelectorAll('[data-text]')) item.textContent = t(item.dataset.text);
+  for (const item of document.querySelectorAll('[data-text]')) {
+    const key = item.dataset.text;
+    item.textContent = t(key === 'device' && demoMode ? 'demoSessionNote' : key);
+  }
   for (const item of document.querySelectorAll('[data-label]')) item.setAttribute('aria-label', t(item.dataset.label));
   for (const item of document.querySelectorAll('[data-example]')) item.querySelector('span').textContent = language.examples[item.dataset.example];
   if (keyboardDictation) $('#flow-hint').textContent = t('keyboardHint');
   command.placeholder = language.examples.credit;
   $('#customer-search').placeholder = t('searchPlaceholder');
+  $('#demo-otp-hint').textContent = t('demoOtpHint', { code: demoOtp });
   if (phoneLastDigits) renderOtpNumber();
   setListening(listening);
   setMicStatus(micStatusKey);
@@ -103,7 +117,7 @@ function showEntryScreen(screen) {
   $('#app-header').hidden = false;
   $('#app-tabs').hidden = !demo;
   $('#app-brand').disabled = !demo;
-  $('meta[name="theme-color"]').content = '#f3fcf5';
+  updateThemeChrome();
   for (const [name, view] of Object.entries(entryScreens)) view.hidden = name !== screen;
   const title = entryScreens[screen].querySelector('h1');
   title.tabIndex = -1;
@@ -111,13 +125,61 @@ function showEntryScreen(screen) {
   window.scrollTo(0, 0);
 }
 
+function updateThemeChrome() {
+  const theme = document.documentElement.dataset.theme;
+  const splash = document.body.dataset.entryScreen === 'splash';
+  const color = theme === 'dark' ? '#0f1319' : splash ? '#0e382b' : '#f3fcf5';
+  $('meta[name="theme-color"]').content = color;
+  globalThis.ReactNativeWebView?.postMessage?.(JSON.stringify({ type: 'theme', theme, splash }));
+}
+
+function applyTheme() {
+  const theme = preferredTheme ?? (systemTheme?.matches ? 'dark' : 'light');
+  const dark = theme === 'dark';
+  document.documentElement.dataset.theme = theme;
+  themeToggle.setAttribute('aria-pressed', String(dark));
+  themeToggle.querySelector('.theme-icon').textContent = dark ? '☀' : '☾';
+  updateThemeChrome();
+}
+
 function renderOtpNumber() {
   $('#otp-number').textContent = t('otpNumber', { number: `+91 •••••• ${phoneLastDigits}` });
 }
 
-function clearPhoneError() {
-  phoneError.hidden = true;
-  mobileNumber.removeAttribute('aria-invalid');
+function clearFieldError(field, message) {
+  message.hidden = true;
+  field.removeAttribute('aria-invalid');
+}
+
+function normalizeDigits(value) {
+  return value.replace(/[०-९]/gu, digit => String(digit.codePointAt(0) - '०'.codePointAt(0)));
+}
+
+function enterLedger(nextStorage, current, isDemo) {
+  if (document.body.dataset.entryScreen === 'demo') return;
+  storage = nextStorage;
+  ledger = current;
+  demoMode = isDemo;
+  mobileNumber.value = '';
+  otpInput.value = '';
+  phoneLastDigits = '';
+  $('#otp-number').textContent = '';
+  clearFieldError(mobileNumber, phoneError);
+  clearFieldError(otpInput, otpError);
+  renderLanguage();
+  mic.disabled = false;
+  reviewButton.disabled = false;
+  showEntryScreen('demo');
+}
+
+function openDemo() {
+  let sessionLedger = createLedger();
+  enterLedger({
+    update(reduce) {
+      sessionLedger = reduce(sessionLedger);
+      return sessionLedger;
+    },
+  }, sessionLedger, true);
 }
 
 function node(tag, className, text) {
@@ -689,15 +751,24 @@ function commandChanged() {
 
 function setListening(active) {
   listening = active;
-  $('#voice-live').hidden = !active;
-  mic.setAttribute('aria-pressed', String(active));
-  mic.setAttribute('aria-label', t(keyboardDictation ? 'micKeyboardLabel' : active ? 'micStopLabel' : 'micStartLabel'));
-  $('#voice-heading').textContent = t(active ? 'micListening' : 'micSpeak');
+  renderMicState();
+}
+
+function renderMicState() {
+  const starting = micStatusKey === 'micOpening' || micStatusKey === 'phonePrompt';
+  const processing = micStatusKey === 'micProcessing';
+  const canStop = Boolean(recognizer || (androidVoice && phoneSession));
+  $('#voice-live').hidden = !listening;
+  mic.setAttribute('aria-pressed', String(listening));
+  mic.setAttribute('aria-busy', String(starting || processing));
+  mic.setAttribute('aria-label', t(keyboardDictation ? 'micKeyboardLabel' : canStop ? 'micStopLabel' : starting ? 'micStartingTitle' : 'micStartLabel'));
+  $('#voice-heading').textContent = t(listening ? 'micListening' : starting ? 'micStartingTitle' : processing ? 'micProcessing' : 'micSpeak');
 }
 
 function setMicStatus(key) {
   micStatusKey = key;
   micStatus.textContent = t(key);
+  renderMicState();
 }
 
 function clearMicStartTimer() {
@@ -830,8 +901,13 @@ function finishPhoneSession(session, status = 'micIdle') {
 async function listenAtCounter(session) {
   try {
     do {
-      const { text } = await androidVoice.listen({ locale: session.locale });
+      session.turn = ++phoneRequestId;
+      setListening(false);
+      setMicStatus('micOpening');
+      const { text } = await androidVoice.listen({ locale: session.locale, turn: session.turn });
       if (phoneSession !== session) return;
+      setListening(false);
+      setMicStatus('micProcessing');
       await capture(text, { byVoice: true });
       await readback;
     } while (phoneSession === session && performance.now() < session.deadline);
@@ -849,6 +925,13 @@ async function receiveAndroidSpeech({ id, text, error }) {
 }
 
 if (androidPrompt) globalThis.bolKhataSpeechResult = response => { void receiveAndroidSpeech(response); };
+if (androidVoice) {
+  void androidVoice.addListener('voiceReady', ({ turn }) => {
+    if (!phoneSession || phoneSession.turn !== turn) return;
+    setListening(true);
+    setMicStatus('phoneActive');
+  }).catch(() => {});
+}
 
 function startPhoneVoice() {
   if (phoneSession) {
@@ -861,11 +944,10 @@ function startPhoneVoice() {
     deadline: performance.now() + counterSessionMs,
   };
   phoneSession = session;
-  setListening(true);
-  setMicStatus(androidPrompt ? 'phonePrompt' : 'phoneActive');
   if (androidVoice) {
     void listenAtCounter(session);
   } else if (globalThis.ReactNativeWebView?.postMessage) {
+    setMicStatus('phonePrompt');
     micStartTimer = setTimeout(() => finishPhoneSession(session, 'phoneFailed'), 45_000);
     globalThis.ReactNativeWebView.postMessage(JSON.stringify({ type: 'listen', id: session.id, locale: session.locale }));
   } else {
@@ -885,7 +967,7 @@ function startVoice() {
     return;
   }
   if (recognizer) {
-    if (!listening) {
+    if (micStatusKey === 'micOpening') {
       cancelVoice();
     } else {
       try {
@@ -913,15 +995,25 @@ function startVoice() {
   session.lang = language.recognition;
   session.continuous = true;
   session.interimResults = false;
-  session.onstart = () => {
-    if (recognizer !== session) return;
+  let audioEnded = false;
+  const markReady = () => {
+    if (recognizer !== session || listening || audioEnded) return;
     clearMicStartTimer();
     setListening(true);
     setMicStatus('micActive');
   };
+  session.onaudiostart = session.onspeechstart = markReady;
+  session.onaudioend = () => {
+    if (recognizer !== session) return;
+    audioEnded = true;
+    if (!listening) return;
+    setListening(false);
+    setMicStatus('micProcessing');
+  };
   session.onresult = event => {
     if (recognizer !== session) return;
-    if (!listening) session.onstart();
+    clearMicStartTimer();
+    markReady();
     for (let index = event.resultIndex; index < event.results.length; index++) {
       const result = event.results[index];
       const words = result[0]?.transcript?.trim();
@@ -931,22 +1023,24 @@ function startVoice() {
   session.onerror = event => {
     if (recognizer !== session) return;
     cancelVoice();
-    if (event.error !== 'aborted') useText('micFailed');
+    if (event.error === 'no-speech') setMicStatus('phoneQuiet');
+    else if (['not-allowed', 'service-not-allowed'].includes(event.error)) setMicStatus('phonePermission');
+    else if (event.error !== 'aborted') setMicStatus('micFailed');
   };
   session.onend = () => {
     if (recognizer !== session) return;
     clearMicStartTimer();
     recognizer = undefined;
     setListening(false);
-    if (micStatusKey === 'micOpening') useText('micFailed');
-    else if (['micActive', 'micQueued'].includes(micStatusKey)) setMicStatus('micIdle');
+    if (micStatusKey === 'micOpening') setMicStatus('micStartupFailed');
+    else if (['micActive', 'micQueued', 'micProcessing'].includes(micStatusKey)) setMicStatus('micIdle');
   };
   try {
     setMicStatus('micOpening');
     micStartTimer = setTimeout(() => {
       if (recognizer !== session) return;
       cancelVoice();
-      useText('micFailed');
+      setMicStatus('micStartupFailed');
     }, micStartTimeoutMs);
     session.start();
   } catch {
@@ -957,8 +1051,7 @@ function startVoice() {
 
 $('#phone-form').addEventListener('submit', event => {
   event.preventDefault();
-  const entered = mobileNumber.value.replace(/[०-९]/gu, digit => String(digit.codePointAt(0) - '०'.codePointAt(0)))
-    .replace(/[\s()-]+/g, '');
+  const entered = normalizeDigits(mobileNumber.value).replace(/[\s()-]+/g, '');
   const number = entered.replace(/^(?:\+91|91(?=[0-9]{10}$))/, '');
   if (!/^[0-9]{10}$/.test(number)) {
     phoneError.hidden = false;
@@ -966,26 +1059,49 @@ $('#phone-form').addEventListener('submit', event => {
     mobileNumber.focus();
     return;
   }
-  clearPhoneError();
+  clearFieldError(mobileNumber, phoneError);
+  otpInput.value = '';
+  clearFieldError(otpInput, otpError);
   phoneLastDigits = number.slice(-4);
   renderOtpNumber();
   showEntryScreen('otp');
 });
 
-mobileNumber.addEventListener('input', clearPhoneError);
+mobileNumber.addEventListener('input', () => clearFieldError(mobileNumber, phoneError));
+otpInput.addEventListener('input', () => clearFieldError(otpInput, otpError));
+$('#demo-otp-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (document.body.dataset.entryScreen !== 'otp') return;
+  if (normalizeDigits(otpInput.value.trim()) !== demoOtp) {
+    otpError.hidden = false;
+    otpInput.setAttribute('aria-invalid', 'true');
+    otpInput.focus();
+    return;
+  }
+  openDemo();
+});
+
 $('#edit-mobile-number').addEventListener('click', () => {
   showEntryScreen('sign-in');
   mobileNumber.focus();
 });
 for (const control of document.querySelectorAll('[data-open-demo]')) {
-  control.addEventListener('click', () => {
-    mobileNumber.value = '';
-    phoneLastDigits = '';
-    $('#otp-number').textContent = '';
-    clearPhoneError();
-    showEntryScreen('demo');
-  });
+  control.addEventListener('click', openDemo);
 }
+
+savedDeviceButton.addEventListener('click', async () => {
+  if (!savedDeviceStorage || savedDeviceButton.disabled) return;
+  savedDeviceButton.disabled = true;
+  $('#saved-device-error').hidden = true;
+  try {
+    const current = await savedDeviceStorage.load();
+    if (document.body.dataset.entryScreen === 'sign-in') enterLedger(savedDeviceStorage, current, false);
+  } catch {
+    $('#saved-device-error').hidden = false;
+  } finally {
+    savedDeviceButton.disabled = false;
+  }
+});
 
 $('#command-form').addEventListener('submit', event => {
   event.preventDefault();
@@ -1033,13 +1149,29 @@ languagePicker.addEventListener('change', () => {
   renderLanguage();
 });
 
+themeToggle.addEventListener('click', () => {
+  preferredTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  try {
+    localStorage.setItem(themeKey, preferredTheme);
+  } catch {
+    // Keep the chosen theme for this session if storage is unavailable.
+  }
+  applyTheme();
+});
+systemTheme?.addEventListener?.('change', () => {
+  if (!preferredTheme) applyTheme();
+});
+
 try {
   const savedLanguage = localStorage.getItem(languageKey);
   if (['hi', 'en', 'hinglish'].includes(savedLanguage)) languagePicker.value = savedLanguage;
+  const savedTheme = localStorage.getItem(themeKey);
+  if (['light', 'dark'].includes(savedTheme)) preferredTheme = savedTheme;
   readAloud = localStorage.getItem(readAloudKey) !== 'false';
 } catch {
   // Use the default language if preferences cannot be read.
 }
+applyTheme();
 renderLanguage();
 const introDuration = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 800;
 setTimeout(() => showEntryScreen('sign-in'), introDuration);
@@ -1047,15 +1179,12 @@ setTimeout(() => showEntryScreen('sign-in'), introDuration);
 mic.disabled = true;
 reviewButton.disabled = true;
 try {
-  storage = await openStorage();
-  ledger = await storage.load();
-  renderLedger();
-  updateCommandAction();
-  mic.disabled = false;
-  reviewButton.disabled = false;
+  const deviceStorage = await openStorage();
+  const saved = await deviceStorage.load();
+  if (saved.customers.length || saved.transactions.length || saved.drafts?.length) {
+    savedDeviceStorage = deviceStorage;
+    savedDeviceButton.hidden = false;
+  }
 } catch {
-  renderLedger();
-  showFeedback('error', () => ({
-    children: [node('h2', '', t('storageHeading')), node('p', '', t('storageDetail'))], announcement: t('storageHeading'),
-  }), false);
+  // The demo can run even when device storage is unavailable.
 }

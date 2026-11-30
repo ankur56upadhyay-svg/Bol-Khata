@@ -90,7 +90,13 @@ public class VoiceCapturePlugin extends Plugin {
             : SpeechRecognizer.createSpeechRecognizer(getContext());
         SpeechRecognizer turn = recognizer;
         turn.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle params) {}
+            @Override
+            public void onReadyForSpeech(Bundle params) {
+                if (recognizer != turn) return;
+                JSObject ready = new JSObject();
+                ready.put("turn", call.getInt("turn"));
+                notifyListeners("voiceReady", ready);
+            }
             @Override public void onBeginningOfSpeech() {}
             @Override public void onRmsChanged(float rmsdB) {}
             @Override public void onBufferReceived(byte[] buffer) {}

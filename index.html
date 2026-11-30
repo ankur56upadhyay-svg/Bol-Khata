@@ -32,6 +32,9 @@
             <option value="hinglish" lang="hi-Latn" selected>Hinglish</option>
           </select>
         </label>
+        <button class="theme-toggle" id="theme-toggle" type="button" data-label="darkMode" aria-label="Dark mode" aria-pressed="false">
+          <span class="theme-icon" aria-hidden="true">☾</span>
+        </button>
       </div>
     </div>
   </header>
@@ -50,11 +53,13 @@
         <button class="solid-button access-primary" type="submit">
           <span data-text="continueWithOtp">Continue with OTP</span><span aria-hidden="true">→</span>
         </button>
-        <p id="otp-preview-note" class="access-note" data-text="otpPreviewNote">SMS setup is pending. You can preview verification or try the demo.</p>
+        <p id="otp-preview-note" class="access-note" data-text="otpPreviewNote">Use the demo OTP to try sign-in.</p>
       </form>
       <div class="demo-access">
         <button class="outline-button access-demo" type="button" data-open-demo data-text="tryDemo">Try demo</button>
-        <p class="access-note" data-text="localDemoNote">Demo entries stay on this device.</p>
+        <p class="access-note" data-text="localDemoNote">Each demo starts with an empty ledger.</p>
+        <button id="open-saved-device-ledger" class="text-button saved-device-ledger" type="button" data-text="savedDeviceLedger" hidden>Open saved device ledger</button>
+        <p id="saved-device-error" class="phone-error" data-text="storageDetail" role="alert" hidden></p>
       </div>
     </section>
 
@@ -64,17 +69,18 @@
         <p class="access-intro" id="otp-number"></p>
         <button id="edit-mobile-number" class="text-button" type="button" data-text="editMobileNumber">Edit number</button>
       </div>
-      <div class="access-form">
-        <p class="access-label" data-text="otpCodeLabel">6-digit verification code</p>
-        <div class="otp-cells" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-        <p class="access-note" data-text="otpUnavailable">SMS verification is unavailable in this build.</p>
-        <button class="solid-button access-primary" type="button" disabled>
-          <span data-text="verifyAndEnter">Verify and enter Khata</span><span aria-hidden="true">→</span>
+      <form id="demo-otp-form" class="access-form" novalidate>
+        <p id="demo-otp-hint" class="otp-hint"></p>
+        <label for="demo-otp" data-text="otpCodeLabel">6-digit verification code</label>
+        <input id="demo-otp" class="otp-input" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" aria-describedby="demo-otp-hint demo-otp-error" required>
+        <p id="demo-otp-error" class="phone-error" data-text="invalidDemoOtp" role="alert" hidden>Enter the demo code shown above.</p>
+        <button class="solid-button access-primary" type="submit">
+          <span data-text="verifyAndEnter">Verify and open demo khata</span><span aria-hidden="true">→</span>
         </button>
-      </div>
+      </form>
       <div class="demo-access">
         <button class="outline-button access-demo" type="button" data-open-demo data-text="tryDemo">Try demo</button>
-        <p class="access-note" data-text="localDemoNote">Demo entries stay on this device.</p>
+        <p class="access-note" data-text="localDemoNote">Each demo starts with an empty ledger.</p>
       </div>
     </section>
 

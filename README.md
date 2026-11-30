@@ -1,6 +1,6 @@
 # BolKhata
 
-BolKhata is a voice-first udhaar ledger prototype for a kirana counter. The merchant can capture several credit and repayment entries, then confirm each one when there is time. Pending entries and saved records stay on the device.
+BolKhata is a voice-first udhaar ledger prototype for a kirana counter. The merchant can capture several credit and repayment entries, then confirm each one when there is time. Each demo starts with an empty ledger and keeps its entries for the current session.
 
 ## Run the Round 2 build
 
@@ -10,7 +10,9 @@ Install Docker with Compose and start the Docker engine. From the repository roo
 docker compose up --build
 ```
 
-Open [BolKhata at localhost:4173](http://localhost:4173) and choose **Try demo** after the splash. Compose starts the browser app without API keys or a `.env` file. The phone sign-in screens preview the OTP flow. SMS delivery and cloud sign-in require an authentication provider. Use a browser with speech recognition support and allow microphone access when prompted.
+Open [BolKhata at localhost:4173](http://localhost:4173) and choose **Try demo** after the splash. To try the sign-in flow, enter a 10-digit sample number and use the demo OTP shown on screen. Both paths open a fresh demo ledger. Use the moon button to switch the theme. Compose starts the browser app without API keys or a `.env` file. Use a browser with speech recognition support and allow microphone access when prompted.
+
+If you have entries from an earlier build in that browser, choose **Open saved device ledger** to view them.
 
 Press Ctrl+C to stop the app.
 
@@ -33,22 +35,21 @@ Try these fictional transactions in Hinglish. Start with Ankur having no saved c
 3. Use **Udhaar jodein** on the ₹1,000 card, then **Paise darj karein** on the ₹200 card. Ask again to see ₹800. If you need to fix a card first, **Badlein** lets you update its text or discard just that card.
 4. Use **Undo** on the latest saved entry to restore the ₹1,000 balance. Switch off **Baaki bolkar sunayein** when others are near the counter.
 
-The prototype supports whole rupees and common Hindi, Hinglish and English phrases. The ledger is local to the browser or installed app. Loading a different origin or clearing app or site data gives you a separate or empty ledger. Use fictional names and transactions for the demo.
+The prototype supports whole rupees and common Hindi, Hinglish and English phrases. Demo entries last for the current preview session. Use fictional names and transactions for the demo.
 
 Run `npm.cmd test` to check the ledger logic, including pending edits, repayment order, ambiguous names and Undo.
 
 ## Preview on Android with Expo Go
 
-If you have the Expo Go preview folder from local development, run from the project folder:
+For the Android phone preview, install the Expo Go preview dependencies and start Metro.
 
 ```powershell
-npm.cmd run build
 cd .\bolkhata-expo
-npm.cmd install
-.\node_modules\.bin\expo.cmd start --go --clear
+npm.cmd ci
+npm.cmd start -- --clear
 ```
 
-Scan the QR code using Expo Go. Tap **Boliye** for each phrase to open Android’s speech prompt. As soon as the prompt returns the transcript, BolKhata displays the pending card or balance. The prompt requires an Android speech provider on the phone. [Expo IntentLauncher](https://docs.expo.dev/versions/v58.0.0/sdk/intent-launcher/)
+The start command builds the latest BolKhata screens into the phone preview. Scan the new QR code using Expo Go, then tap **Try demo** to open the Counter. Tap **Boliye** for each phrase to open Android’s speech prompt. As soon as the prompt returns the transcript, BolKhata displays the pending card or balance. The prompt requires an Android speech provider on the phone. [Expo IntentLauncher](https://docs.expo.dev/versions/v58.0.0/sdk/intent-launcher/)
 
 ## Build the Android package
 
